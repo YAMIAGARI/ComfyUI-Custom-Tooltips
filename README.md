@@ -1,156 +1,81 @@
-# ComfyUI-SmartPad
+# ComfyUI Custom Subgraph & Node Tooltips (Nodes 2.0 & Legacy Canvas Supported)
 
-A lightweight, dependency-free custom node for **ComfyUI** that dynamically adjusts image aspect ratios and adds padding (or crops) with automatic multiple-rounding, an interactive visual crop editor, context-aware dynamic UI, full alpha-channel / `LoadImage` mask passthrough, custom HEX/RGBA padding colors, GUI preset management, and bilingual UI support (English / Japanese).
+ComfyUIのサブグラフや各種ノードの入力スロット・出力スロット・ウィジェットに、独自のツールチップ（ホバーメモ）を追加・編集できるフロントエンド拡張機能です。**Nodes 2.0 UI と従来の LiteGraph Canvas UI（Nodes 2.0 オフ）の両方に対応**しています。
 
-[日本語の説明はこちら](#日本語ドキュメント)
-
----
-
-## Features
-
-- **Context-Aware Dynamic UI**
-  - Automatically shows only the parameters relevant to your current mode (`long_edge`, `resize_method`, `pad_position`, `pad_color`, `custom_hex_color`, `invert_alpha_mask`) and collapses preset management controls into an expandable drawer to keep the node compact.
-- **Full Alpha Channel & `LoadImage` Mask Passthrough**
-  - Connect `LoadImage`'s `MASK` output directly into the optional `alpha_mask` input (`invert_alpha_mask` defaults to `True` to match ComfyUI's inverted transparency convention) so transparent PNGs keep their transparency without needing a separate `Join Image with Alpha` node.
-  - Preserves existing 4-channel RGBA inputs automatically and outputs both a 4-channel RGBA `IMAGE` (when transparency is present or `transparent_rgba` is chosen) and an `alpha_mask` (`MASK`) alongside `pad_mask`.
-- **Interactive Visual Crop & Preview Editor**
-  - Open a modal editor directly from the node (`🖼️ Visual Crop & Preview Editor`) that automatically loads the preview image from connected upstream nodes.
-  - Drag the aspect-locked selection frame or resize it using corner handles with a dark outer mask and rule-of-thirds grid overlay.
-  - **Keyboard Shortcuts**: Use **Arrow Keys** for 1px precision nudging (**Shift + Arrow** for 10px), **Enter** to apply, and **Esc** to close. Includes a one-click **Reset Box to Center** button.
-- **Flexible Sizing Modes**
-  - **Exact Resolution**: Fits, crops, or pads images to an exact target width and height.
-  - **Aspect Ratio + Long Edge**: Extracts the target aspect ratio from a preset or custom dimensions and scales the canvas to a specified `long_edge` (set `0` to preserve the input image's original long edge).
-- **Priority-Based Dimension Overrides**
-  - Override preset values via manual widget inputs (`override_width`, `override_height`) or external `INT` node connections (`ext_width`, `ext_height`).
-  - Priority order: `External INT Input > Manual Override > Selected Preset`.
-- **Automatic Multiple Rounding (`divisible_by`)**
-  - Automatically rounds up final dimensions to multiples of `1`, `8`, `16`, `32`, or `64` to match model requirements (e.g., FLUX, SDXL, Wan2.1).
-- **4 Fit & Crop Modes (`fit_mode`)**
-  - **Fit & Pad**: Scales the image up or down to fit inside the target frame while preserving aspect ratio, then pads the remaining area.
-  - **Shrink Only & Pad**: Downscales only if the image exceeds the target size; keeps smaller images at their original resolution and pads around them.
-  - **Crop & Pad**: Keeps original pixel scale without resizing; crops overflowing edges and pads shorter edges based on `pad_position`.
-  - **Visual Crop (Resize to Target)**: Crops the exact region defined in the visual editor (`crop_box`) and resizes it cleanly to the target resolution without padding.
-- **Selectable Resize Interpolation**
-  - Supports `lanczos`, `bicubic`, `area`, `bilinear`, and `nearest-exact` via ComfyUI's built-in `common_upscale`.
-- **Custom Padding Colors & Transparent Padding**
-  - Choose from `black`, `white`, `gray`, `edge_average`, **`custom_hex`** (auto-prefixed `#`, enter hex digits only like `FF5500` or 8-digit RGBA `FF550080`), or **`transparent_rgba`** (transparent padding).
-- **GUI Preset Manager & Sorting**
-  - Save current override dimensions as reusable presets directly from the node UI (`presets.json`).
-  - Delete presets, reorder them manually (`Up` / `Down`), or batch-sort by **Width > Height**, **Aspect Ratio (W/H)**, or **Name**.
-- **Auto Bilingual UI (EN / JA)**
-  - Automatically switches node labels, options, and GUI buttons between English and Japanese based on ComfyUI's `Comfy.Locale` setting.
+A frontend extension for ComfyUI that allows you to add, edit, and display custom hover tooltips (memos) for input slots, output slots, and widgets on Subgraphs and regular nodes. **Fully compatible with both Nodes 2.0 UI and the legacy LiteGraph Canvas UI (Nodes 2.0 off).**
 
 ---
 
-## Installation
+## 🇯🇵 日本語ガイド
 
-1. Navigate to your ComfyUI `custom_nodes` directory:
-   ```bash
-   cd ComfyUI/custom_nodes/
-   ```
-2. Clone this repository (or place the files in a folder named `ComfyUI-SmartPad`):
-   ```bash
-   git clone https://github.com/<your-username>/ComfyUI-SmartPad.git
-   ```
-3. Verify the directory structure:
+### 主な特徴
+* **両方のUIモードに対応:** Nodes 2.0（オン）のDOMベースUIだけでなく、従来のCanvasベースUI（Nodes 2.0 オフ）でも入力ピン・出力ピン・ウィジェットのホバー表示に対応しています。
+* **サブグラフ＆通常ノード対応:** サブグラフ（Blueprint）のフロントUIはもちろん、標準ノードやカスタムノードにも個別にメモを登録できます。
+* **日英自動切り替え（i18n）:** ComfyUI 本体の言語設定（日本語 / 英語）に合わせてメニューや編集画面の表記が自動で切り替わります。
+* **バックアップ＆共有機能:** JSON形式でのエクスポート／インポートに対応しています。
+
+### インストール方法
+1. `ComfyUI/custom_nodes/` フォルダ内に任意のフォルダ（例: `ComfyUI-Custom-Tooltips`）を作成します。
+2. 以下のフォルダ構成になるようにファイルを配置します。
    ```text
-   ComfyUI/custom_nodes/ComfyUI-SmartPad/
+   ComfyUI/custom_nodes/ComfyUI-Custom-Tooltips/
    ├── __init__.py
    ├── README.md
-   ├── LICENSE
-   ├── .gitignore
-   ├── web/
-   │   └── smart_pad.js
-   └── locales/
-       └── ja/
-           ├── main.json
-           └── nodeDefs.json
+   └── web/
+       └── tooltip_ext.js
    ```
-4. Restart ComfyUI. No additional `pip` packages are required.
+   *(※ `ComfyUI/web/extensions/任意のフォルダ/tooltip_ext.js` に単体で配置しても動作します)*
+3. ComfyUI を再起動（またはブラウザをスーパーリロード `Ctrl + Shift + R`）します。
+
+### 基本的な使い方
+1. メモを付けたいノード（またはサブグラフ）を右クリックし、**「📝 ツールチップ(メモ)を編集...」** を選択します。
+2. 入力スロット・ウィジェット・出力スロットの各欄に説明文を入力し、**「保存して適用」** をクリックします。
+3. ノード上の各項目（入力ピン・出力ピン・パラメータ欄）にマウスカーソルを合わせると、登録したメモが表示されます。
+
+### エクスポートした JSON ファイルの扱い方（バックアップ・共有）
+編集画面左下の **「📤 エクスポート」** ボタンを押すと、これまでに登録したすべてのノードのメモが `comfyui_custom_tooltips.json` としてダウンロードされます。
+
+* **データの保存場所:** メモはブラウザの `localStorage` と、ワークフロー内の `node.properties` に保存されます。ブラウザのキャッシュ削除などで消えるのを防ぐため、定期的にエクスポートしてバックアップを取ることをおすすめします。
+* **他人の環境・別PCへの共有:**
+  1. 配布したい相手（または別PC）の環境にこの拡張機能を導入します。
+  2. 任意のノードを右クリックして編集画面を開き、左下の **「📥 インポート」** ボタンから `comfyui_custom_tooltips.json` を読み込みます。
+  3. インポートを実行すると、**既存のメモに新しいデータが統合（マージ）** されます（同じノード名のメモがある場合はインポートしたファイルの内容で上書きされます）。
+* **ワークフロー（.json）ごとの配布:** メモを保存した状態でワークフロー自体を保存すれば、そのワークフローJSONの中にメモ情報が埋め込まれるため、個別のインポート作業なしでも相手がこの拡張機能を入れていればそのまま表示されます。
 
 ---
 
-## Node Reference
+## 🇺🇸 English Guide
 
-Search for **`Smart Aspect Ratio & Pad`** (Category: `image/transform`).
+### Features
+* **Dual UI Mode Support:** Works seamlessly in both **Nodes 2.0 (DOM-based)** and **Legacy LiteGraph Canvas (Nodes 2.0 off)** across input slots, output slots, and widgets.
+* **Subgraphs & Regular Nodes:** Add custom hover notes to Subgraph front-facing interfaces as well as standard and custom nodes.
+* **Auto Language Switching (i18n):** Automatically switches the extension UI between English and Japanese based on your ComfyUI locale setting.
+* **Backup & Sharing:** Built-in JSON export and import functionality.
 
-### Inputs
+### Installation
+1. Create a folder (e.g., `ComfyUI-Custom-Tooltips`) inside `ComfyUI/custom_nodes/`.
+2. Place the files according to the following directory structure:
+   ```text
+   ComfyUI/custom_nodes/ComfyUI-Custom-Tooltips/
+   ├── __init__.py
+   ├── README.md
+   └── web/
+       └── tooltip_ext.js
+   ```
+   *(Alternatively, you can simply place `tooltip_ext.js` inside `ComfyUI/web/extensions/<your_folder>/`)*
+3. Restart ComfyUI or perform a hard refresh (`Ctrl + Shift + R`) in your browser.
 
-| Parameter | Type | Description |
-| :--- | :--- | :--- |
-| `image` | `IMAGE` | Input image or batch of images (3-channel RGB or 4-channel RGBA). |
-| `sizing_mode` | `COMBO` | `Exact Resolution` or `Aspect Ratio + Long Edge`. |
-| `target_preset` | `COMBO` | Select a saved resolution/aspect ratio preset. |
-| `long_edge` | `INT` | *(Shown in `Aspect Ratio + Long Edge` mode)* Target long edge in pixels (`0` = use input image's long edge). |
-| `override_width` | `INT` | Manual width override (`0` = disabled). |
-| `override_height` | `INT` | Manual height override (`0` = disabled). |
-| `divisible_by` | `COMBO` | Rounds up final width and height to a multiple of `1`, `8`, `16`, `32`, or `64`. |
-| `fit_mode` | `COMBO` | `Fit & Pad`, `Shrink Only & Pad`, `Crop & Pad`, or `Visual Crop (Resize to Target)`. |
-| `resize_method` | `COMBO` | *(Hidden in `Crop & Pad` mode)* Interpolation algorithm (`lanczos`, `bicubic`, `area`, `bilinear`, `nearest-exact`). |
-| `pad_position` | `COMBO` | *(Hidden in `Visual Crop` mode)* Anchor alignment for image placement or cropping (`center`, `top-left`, `top-center`, `bottom-center`). |
-| `pad_color` | `COMBO` | *(Hidden in `Visual Crop` mode)* Fill color for padded areas (`black`, `white`, `gray`, `edge_average`, `custom_hex`, `transparent_rgba`). |
-| `custom_hex_color` | `STRING` | *(Shown when `pad_color` is `custom_hex`)* Hex digits without `#` (`RRGGBB` or `RRGGBBAA`, e.g., `FF5500`). |
-| `invert_alpha_mask` | `BOOLEAN` | *(Shown when `alpha_mask` is connected)* `True` = `LoadImage` convention (`1.0` = transparent), `False` = direct alpha (`1.0` = opaque). |
-| `alpha_mask` *(Optional)* | `MASK` | Optional transparency mask input (connect directly from `LoadImage`'s `MASK` output). |
-| `ext_width` *(Optional)* | `INT` | External width input from another node (highest priority). |
-| `ext_height` *(Optional)* | `INT` | External height input from another node (highest priority). |
+### Basic Usage
+1. Right-click on any Subgraph or node and select **"📝 Edit Tooltips (Memo)..."**.
+2. Enter your notes for input slots, widgets, or output slots, then click **"Save & Apply"**.
+3. Hover your mouse cursor over any slot pin or widget on the node to view your custom tooltip.
 
-### Outputs
+### Handling Exported JSON Files (Backup & Sharing)
+Clicking **"📤 Export JSON"** at the bottom-left of the editor downloads all your saved tooltips as `comfyui_custom_tooltips.json`.
 
-| Output | Type | Description |
-| :--- | :--- | :--- |
-| `image` | `IMAGE` | Resized/cropped and padded image (3-channel RGB or 4-channel RGBA). |
-| `pad_mask` | `MASK` | Binary mask (`1.0` = padded area, `0.0` = original image placement area). |
-| `alpha_mask` | `MASK` | Transparency mask (`1.0` = transparent, `0.0` = opaque) reflecting both input alpha and transparent padding. |
-| `final_width` | `INT` | Final output width after rounding. |
-| `final_height` | `INT` | Final output height after rounding. |
-
----
-
-## License
-
-This project is released under the [MIT License](LICENSE).
-
----
-
-<a id="日本語ドキュメント"></a>
-## 日本語ドキュメント
-
-**ComfyUI-SmartPad** は、任意の画像をComfyUIのワークフローに入力する際、指定したアスペクト比や解像度に合わせて**余白追加（パディング）・リサイズ・切り抜き（クロップ）**を自動で行うカスタムノードです。追加ライブラリ不要で動作します。
-
-### 主な機能
-
-- **選択状態に応じた動的UI表示**
-  - 選択中のモードや配線状態に応じて必要なパラメータ（長辺サイズ・補間方法・余白位置・余白カラー・カラーコード入力・アルファマスク反転など）だけが自動表示されます。プリセット管理・ソートボタンも折りたたみ収納できるため、ノードが縦長になりすぎません。
-- **透過PNG（アルファチャンネル）＆ `LoadImage` の `MASK` 直接入力対応**
-  - 標準の `LoadImage` ノードの `MASK` ピンを本ノードの `alpha_mask` に直接繋ぐだけで、別途 `Join Image with Alpha` ノードを挟まずに透過PNGの透明部分を維持したまま余白追加・リサイズ・切り抜きができます（`invert_alpha_mask` は初期状態で `LoadImage` 仕様の反転ONになっています）。
-  - 出力側も4チャンネルRGBAの `IMAGE` と、ComfyUI標準形式の `alpha_mask`（透明=1.0, 不透明=0.0）の両方を出力します。
-- **ビジュアルクロップ＆プレビューエディタ**
-  - ノード上の **`🖼️ ビジュアルクロップ＆プレビュー編集`** ボタンから、接続された上流ノードの画像をプレビュー表示する専用モーダルを開けます。
-  - 目標アスペクト比にロックされた枠のドラッグ移動、四隅ハンドルによる拡大縮小、三分割グリッド・枠外ダークマスク表示に対応しています。
-  - **キーボードショートカット対応**: **矢印キー**で元画像基準1pxずつの微調整（**Shift + 矢印キー**で10px移動）、**Enter**で適用、**Esc**でキャンセルが可能です。枠だけを中央最大位置に戻すリセットボタンも備えています。
-- **2つのサイズ決定モード (`sizing_mode`)**
-  - **Exact Resolution（指定解像度）**: プリセットや数値指定の絶対解像度に合わせて枠を作成します。
-  - **Aspect Ratio + Long Edge（アスペクト比固定＋長辺指定）**: プリセット等の縦横比を維持したまま、指定した長辺サイズ（`long_edge`）に自動計算します（`0` を指定すると元画像の長辺サイズを維持します）。
-- **外部ノード入力＆数値オーバーライド**
-  - 他ノードからの `INT` 入力（`ext_width` / `ext_height`）や手入力オーバーライド（`override_width` / `override_height`）に対応。
-  - 優先順位: `外部INT入力 > 手入力オーバーライド > プリセット選択`
-- **倍数切り上げ (`divisible_by`)**
-  - 出力解像度を `8`, `16`, `32`, `64` などの倍数へ自動切り上げし、各種生成モデル（FLUX, SDXL, Wan2.1 等）の解像度制約に適合させます。
-- **4種類のフィット・切り抜きモード (`fit_mode`)**
-  - **Fit & Pad**: アスペクト比を維持して枠内に拡大・縮小し、足りない部分に余白を追加します。
-  - **Shrink Only & Pad**: 元画像が目標より大きい場合のみ縮小し、小さい場合は原寸のまま余白を追加します。
-  - **Crop & Pad**: 拡大・縮小を行わず、はみ出る辺は切り抜き、足りない辺には余白を追加します。
-  - **Visual Crop (Resize to Target)**: ビジュアルエディタで指定した範囲を切り抜き、目標解像度へそのままリサイズします（余白なし）。
-- **余白カラー指定（HEX / RGBA）＆透明アルファチャンネル対応**
-  - `black` / `white` / `gray` / `edge_average` に加え、**カラーコード指定（`custom_hex`：`#`自動付与で16進数のみ入力、`RRGGBB` および半透明の `RRGGBBAA` 対応）** や **透明アルファチャンネル（`transparent_rgba`：余白を完全透過の4ch RGBA画像として出力）** を選択できます。
-- **GUIからのプリセット管理・ソート機能**
-  - ノード下部の折りたたみメニューから、現在のオーバーライド値をプリセットとして `presets.json` に保存・削除できます。
-  - 手動での上下移動（`↑` / `↓`）や、**左辺 > 右辺（W > H）**・**アスペクト比順（W/H 降順）**・**名前順**での一括ソートが可能です。
-- **日英UI自動切り替え**
-  - ComfyUIの環境設定（`Comfy.Locale`）に連動し、日本語UIと英語UIが自動で切り替わります。
-
-### 導入方法
-
-1. `ComfyUI/custom_nodes/` フォルダ内に `ComfyUI-SmartPad` フォルダを作成し、各ファイルを配置します（または `git clone` します）。
-2. ComfyUIを再起動し、ノード検索から **`スマート アスペクト比＆余白追加`**（英語UIでは **`Smart Aspect Ratio & Pad`**）を追加します。
+* **Where data is stored:** Tooltips are saved in your browser's `localStorage` as well as inside the workflow's `node.properties`. Exporting a JSON file is recommended as a backup in case your browser cache/storage is cleared.
+* **Sharing with others / Moving to another PC:**
+  1. Ensure this extension is installed in the target ComfyUI environment.
+  2. Open the tooltip editor on any node, click **"📥 Import JSON"**, and select `comfyui_custom_tooltips.json`.
+  3. Importing **merges** the loaded tooltips with existing ones (matching node names will be updated with the imported definitions).
+* **Sharing via Workflow (.json):** When you save a ComfyUI workflow after editing tooltips, the memos are embedded directly into that workflow file. Anyone with this extension installed will see your tooltips immediately upon loading the workflow, without needing to import the JSON separately.
